@@ -5,9 +5,11 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+// Domaines de l'API, pas les URL execute-api : ils suivent l'API quand elle change de
+// région ou de compte AWS (S25), sans redéploiement du dashboard.
 const API_BASE_URLS = {
-  prod: 'https://hufyvhlacb.execute-api.us-west-2.amazonaws.com',
-  dev: 'https://9ydbyn5j6h.execute-api.us-west-2.amazonaws.com',
+  prod: 'https://api.cornbox.eu',
+  dev: 'https://api-staging.cornbox.eu',
 } as const;
 
 const ADMIN_API_KEYS = {

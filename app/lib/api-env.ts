@@ -5,8 +5,6 @@ import { useSyncExternalStore } from 'react';
 export type ApiEnv = 'prod' | 'dev';
 
 export const API_ENV_STORAGE_KEY = 'movietime-dashboard-api-env';
-export const PROD_API_BASE_URL = 'https://hufyvhlacb.execute-api.us-west-2.amazonaws.com';
-export const DEV_API_BASE_URL = 'https://9ydbyn5j6h.execute-api.us-west-2.amazonaws.com';
 const API_ENV_CHANGED_EVENT = 'movietime:api-env-changed';
 
 function isApiEnv(value: unknown): value is ApiEnv {
@@ -23,10 +21,6 @@ export function setApiEnv(nextEnv: ApiEnv) {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(API_ENV_STORAGE_KEY, nextEnv);
   window.dispatchEvent(new CustomEvent<ApiEnv>(API_ENV_CHANGED_EVENT, { detail: nextEnv }));
-}
-
-export function getApiBaseUrl(env: ApiEnv = getApiEnv()) {
-  return env === 'dev' ? DEV_API_BASE_URL : PROD_API_BASE_URL;
 }
 
 // Les routes lues par le dashboard exigent la clé admin : on passe par le proxy
