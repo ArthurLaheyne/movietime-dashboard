@@ -10,8 +10,9 @@ type PageMenuProps = {
   current: 'home' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
 };
 
+// Accueil = chiffres d'activité ; les pages d'avant (v1) sont rangées dans « Outils ».
+const HOME_LINK = { href: '/', label: 'Accueil', key: 'home' as const };
 const LINKS: Array<{ href: string; label: string; key: PageMenuProps['current'] }> = [
-  { href: '/', label: 'Accueil', key: 'home' },
   { href: '/logs', label: 'Logs', key: 'logs' },
   { href: '/sessions', label: 'Sessions', key: 'sessions' },
   { href: '/roulette-sessions', label: 'Roulette Sessions', key: 'roulette-sessions' },
@@ -30,6 +31,17 @@ export default function PageMenu({ current }: PageMenuProps) {
     <div className="mb-6 w-full max-w-5xl">
       <div className="flex w-full items-center justify-between gap-3">
         <nav className="flex flex-wrap items-center justify-start gap-3">
+          <Link
+            href={HOME_LINK.href}
+            className={
+              current === 'home'
+                ? 'rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-900 transition'
+                : 'rounded-md bg-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-300'
+            }
+          >
+            {HOME_LINK.label}
+          </Link>
+          <span className="ml-3 text-xs font-medium uppercase tracking-wide text-slate-300">Outils</span>
           {LINKS.map((link) => {
             const isActive = link.key === current;
             const classes = isActive
