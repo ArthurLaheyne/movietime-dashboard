@@ -13,7 +13,8 @@ import { BarChart } from '@mui/x-charts/BarChart';
 import { getApiUrl, useApiEnv } from '@/app/lib/api-env';
 
 // Palette de référence (surface claire des cartes) : une série = bleu ;
-// membres / invités = bleu puis orange, toujours dans cet ordre.
+// avec compte / sans compte = bleu puis orange, toujours dans cet ordre.
+// « Sans compte » = invité de l'app (ADR 0014) : pas d'email ni de connexion Google / Apple.
 const SERIES_1 = '#257de0';
 const SERIES_2 = '#f47230';
 
@@ -62,10 +63,10 @@ const fullDate = (iso: string) =>
   new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
 function personLabel(person: Person) {
-  if (person.deleted) return { main: 'Compte supprimé', sub: person.userId };
-  if (person.name) return { main: person.name, sub: person.email ?? (person.guest ? 'Invité' : person.userId) };
+  if (person.deleted) return { main: 'Utilisateur supprimé', sub: person.userId };
+  if (person.name) return { main: person.name, sub: person.email ?? (person.guest ? 'Sans compte' : person.userId) };
   if (person.email) return { main: person.email, sub: null };
-  return { main: person.guest ? 'Invité' : 'Sans nom', sub: person.userId };
+  return { main: person.guest ? 'Sans compte' : 'Sans nom', sub: person.userId };
 }
 
 // « +12 % » par rapport à la fenêtre précédente ; pas de pourcentage depuis zéro.
@@ -237,16 +238,16 @@ export default function HomeStats() {
         <Kpi label={`Personnes actives · ${periodInfo.label}`} value={stats.active[period].current}>
           <Delta window={stats.active[period]} previousLabel={periodInfo.previous} />
         </Kpi>
-        <Kpi label={`Nouveaux comptes · ${periodInfo.label}`} value={stats.signups[period].current}>
-          <p className="mt-1 text-xs text-slate-500">dont {numberFormat.format(stats.guestSignups[period].current)} invité(s)</p>
+        <Kpi label={`Nouveaux utilisateurs · ${periodInfo.label}`} value={stats.signups[period].current}>
+          <p className="mt-1 text-xs text-slate-500">dont {numberFormat.format(stats.guestSignups[period].current)} sans compte</p>
           <Delta window={stats.signups[period]} previousLabel={periodInfo.previous} />
         </Kpi>
         <Kpi label={`Titres rangés · ${periodInfo.label}`} value={stats.ranked[period].current}>
           <Delta window={stats.ranked[period]} previousLabel={periodInfo.previous} />
         </Kpi>
-        <Kpi label="Comptes au total" value={stats.accounts.total}>
+        <Kpi label="Utilisateurs au total" value={stats.accounts.total}>
           <p className="mt-1 text-xs text-slate-500">
-            {numberFormat.format(stats.accounts.members)} membres · {numberFormat.format(stats.accounts.guests)} invités
+            {numberFormat.format(stats.accounts.members)} avec compte · {numberFormat.format(stats.accounts.guests)} sans compte
           </p>
         </Kpi>
       </div>
@@ -262,14 +263,14 @@ export default function HomeStats() {
             slotProps={{ legend: { hidden: true } }}
           />
         </Card>
-        <Card title="Nouveaux comptes par jour · 30 jours">
+        <Card title="Nouveaux utilisateurs par jour · 30 jours">
           <BarChart
             {...chartProps}
             xAxis={[{ scaleType: 'band', data: days, tickLabelStyle: { fontSize: 11 } }]}
             yAxis={[{ tickMinStep: 1, tickLabelStyle: { fontSize: 11 } }]}
             series={[
-              { data: stats.daily.map((d) => d.signups - d.guestSignups), label: 'Membres', stack: 'signups', color: SERIES_1 },
-              { data: stats.daily.map((d) => d.guestSignups), label: 'Invités', stack: 'signups', color: SERIES_2 },
+              { data: stats.daily.map((d) => d.signups - d.guestSignups), label: 'Avec compte', stack: 'signups', color: SERIES_1 },
+              { data: stats.daily.map((d) => d.guestSignups), label: 'Sans compte', stack: 'signups', color: SERIES_2 },
             ]}
             grid={{ horizontal: true }}
             borderRadius={2}
@@ -321,14 +322,14 @@ export default function HomeStats() {
             }))}
           />
         </Card>
-        <Card title="Dernières inscriptions">
+        <Card title="Derniers arrivés">
           <PeopleTable
-            head={['Qui', 'Type', 'Inscrit']}
+            head={['Qui', 'Type', 'Arrivé']}
             rows={stats.recentSignups.map((p) => ({
               key: p.userId,
               cells: [
                 <Who key="who" person={p} />,
-                <span key="type" className="text-slate-700">{p.guest ? 'Invité' : 'Membre'}</span>,
+                <span key="type" className="text-slate-700">{p.guest ? 'Sans compte' : 'Avec compte'}</span>,
                 <span key="when" title={fullDate(p.createdAt)} className="whitespace-nowrap text-slate-700">
                   {relativeTime(p.createdAt, nowMs)}
                 </span>,
