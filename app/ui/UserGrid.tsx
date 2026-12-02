@@ -8,6 +8,7 @@ import Paper from '@mui/material/Paper';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import PersonIcon from '@mui/icons-material/Person';
+import Pagination from '@mui/material/Pagination';
 
 export type StatsUser = {
   userId: string;
@@ -70,6 +71,9 @@ function Avatar({ user, size = 48 }: { user: StatsUser; size?: number }) {
 
 type Filter = 'all' | 'account' | 'guest';
 
+// 4 lignes de 3 cartes sur grand écran : l'accueil reste court.
+const PAGE_SIZE = 12;
+
 // Année seulement si ce n'est pas l'année en cours.
 const shortDate = (iso: string, nowMs: number) => {
   const date = new Date(iso);
@@ -93,7 +97,11 @@ function lastSeenLabel(iso: string | null, nowMs: number) {
 export default function UserGrid({ users, nowMs }: { users: StatsUser[]; nowMs: number }) {
   const [filter, setFilter] = useState<Filter>('all');
   const withAccount = users.filter((u) => !u.guest).length;
-  const shown = users.filter((u) => filter === 'all' || (filter === 'guest' ? u.guest : !u.guest));
+  const [page, setPage] = useState(1);
+  const filtered = users.filter((u) => filter === 'all' || (filter === 'guest' ? u.guest : !u.guest));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const shown = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
     <Paper elevation={0} className="rounded-xl p-5">
@@ -105,7 +113,11 @@ export default function UserGrid({ users, nowMs }: { users: StatsUser[]; nowMs: 
           size="small"
           exclusive
           value={filter}
-          onChange={(_e, value: Filter | null) => value && setFilter(value)}
+          onChange={(_e, value: Filter | null) => {
+            if (!value) return;
+            setFilter(value);
+            setPage(1);
+          }}
           aria-label="Filtrer les utilisateurs"
         >
           <ToggleButton value="all" sx={{ textTransform: 'none', px: 1.5 }}>Tous</ToggleButton>
@@ -145,6 +157,15 @@ export default function UserGrid({ users, nowMs }: { users: StatsUser[]; nowMs: 
           </li>
         ))}
       </ul>
+
+      {pageCount > 1 && (
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            {(currentPage - 1) * PAGE_SIZE + 1}–{(currentPage - 1) * PAGE_SIZE + shown.length} sur {filtered.length}
+          </p>
+          <Pagination size="small" count={pageCount} page={currentPage} onChange={(_e, value) => setPage(value)} />
+        </div>
+      )}
     </Paper>
   );
 }
