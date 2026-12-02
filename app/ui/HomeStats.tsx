@@ -11,6 +11,7 @@ import Skeleton from '@mui/material/Skeleton';
 import { LineChart } from '@mui/x-charts/LineChart';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { getApiUrl, useApiEnv } from '@/app/lib/api-env';
+import UserGrid, { type StatsUser } from '@/app/ui/UserGrid';
 
 // Palette de référence (surface claire des cartes) : une série = bleu ;
 // avec compte / sans compte = bleu puis orange, toujours dans cet ordre.
@@ -31,6 +32,8 @@ type AdminStats = {
   active: Windows;
   ranked: Windows;
   daily: Array<{ date: string; active: number; signups: number; guestSignups: number; ranked: number }>;
+  // Absent tant que l'API n'est pas à jour (ajouté le 2026-12-02).
+  users?: StatsUser[];
   platforms: Count[];
   versions: Count[];
   recentSignups: Array<Person & { createdAt: string }>;
@@ -251,6 +254,8 @@ export default function HomeStats() {
           </p>
         </Kpi>
       </div>
+
+      {stats.users && <UserGrid users={stats.users} nowMs={nowMs} />}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card title="Personnes actives par jour · 30 jours">
