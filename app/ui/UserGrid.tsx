@@ -4,6 +4,7 @@
 // dessiné comme dans l'app (movietime-mobile/components/Avatar.js + avatarColors.js).
 
 import { useState } from 'react';
+import Link from 'next/link';
 import Paper from '@mui/material/Paper';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -40,7 +41,8 @@ const initialsOf = (name: string) =>
     .map((word) => word[0].toUpperCase())
     .join('');
 
-function Avatar({ user, size = 48 }: { user: StatsUser; size?: number }) {
+// Aussi utilisé par la page utilisateur (app/ui/UserActivity.tsx).
+export function Avatar({ user, size = 48 }: { user: { name: string | null; photoUrl: string | null }; size?: number }) {
   // Photo posée sur les initiales : si elle ne charge pas, les initiales restent visibles.
   const [failed, setFailed] = useState(false);
   const background = user.name ? PALETTE[hashString(user.name) % PALETTE.length] : NEUTRAL_AVATAR_COLOR;
@@ -130,7 +132,11 @@ export default function UserGrid({ users, nowMs }: { users: StatsUser[]; nowMs: 
 
       <ul className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((user) => (
-          <li key={user.userId} className="flex items-center gap-3 rounded-lg border border-slate-100 p-3">
+          <li key={user.userId}>
+            <Link
+              href={`/users/${encodeURIComponent(user.userId)}`}
+              className="flex items-center gap-3 rounded-lg border border-slate-100 p-3 transition hover:border-slate-300 hover:bg-slate-50"
+            >
             <Avatar user={user} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -154,6 +160,7 @@ export default function UserGrid({ users, nowMs }: { users: StatsUser[]; nowMs: 
               <p className="text-sm font-semibold tabular-nums text-slate-800">{user.score}</p>
               <p className="text-[10px] text-slate-400">pts</p>
             </div>
+            </Link>
           </li>
         ))}
       </ul>

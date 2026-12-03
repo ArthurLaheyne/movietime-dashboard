@@ -4,6 +4,7 @@
 // et dernières personnes, lus sur GET /admin/stats (calcul côté API, lecture seule).
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Paper from '@mui/material/Paper';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -155,11 +156,18 @@ function PeopleTable({ head, rows }: { head: string[]; rows: Array<{ key: string
 
 function Who({ person }: { person: Person }) {
   const { main, sub } = personLabel(person);
-  return (
-    <div className="min-w-0">
+  const content = (
+    <>
       <p className={`truncate ${person.deleted ? 'italic text-slate-400' : 'text-slate-800'}`}>{main}</p>
       {sub && <p className="truncate text-xs text-slate-400">{sub}</p>}
-    </div>
+    </>
+  );
+  // Compte supprimé : plus de page à ouvrir.
+  if (person.deleted) return <div className="min-w-0">{content}</div>;
+  return (
+    <Link href={`/users/${encodeURIComponent(person.userId)}`} className="block min-w-0 rounded hover:bg-slate-50">
+      {content}
+    </Link>
   );
 }
 
