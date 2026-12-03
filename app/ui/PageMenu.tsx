@@ -7,7 +7,8 @@ import Typography from '@mui/material/Typography';
 import { useApiEnv } from '@/app/lib/api-env';
 
 type PageMenuProps = {
-  current: 'home' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
+  // Absent : page hors menu (page utilisateur), aucun lien en surbrillance.
+  current?: 'home' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
 };
 
 // Accueil = chiffres d'activité ; les pages d'avant (v1) sont rangées dans « Outils ».
