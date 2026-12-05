@@ -19,16 +19,13 @@ const ADMIN_API_KEYS = {
 
 // Uniquement les lectures dont le dashboard a besoin : pas de proxy ouvert.
 const ALLOWED_PATH = /^(admin\/.+|logs|events\/.+)$/;
+// Écritures : seulement la page « Suggestions » (aperçus calculés, mise en service d'un réglage).
+const WRITABLE_PATHS: Record<'POST' | 'PUT', RegExp> = {
+  POST: /^admin\/suggestions\/preview$/,
+  PUT: /^admin\/suggestions\/settings\/(toSee|toRank)$/,
+};
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ path: string[] }> },
-) {
-  const path = (await params).path.map(encodeURIComponent).join('/');
-  if (!ALLOWED_PATH.test(path)) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  }
-
+async function forward(request: NextRequest, path: string, method: 'GET' | 'POST' | 'PUT') {
   const env = request.nextUrl.searchParams.get('apiEnv') === 'dev' ? 'dev' : 'prod';
   const adminKey = ADMIN_API_KEYS[env];
   if (!adminKey) {
@@ -41,11 +38,43 @@ export async function GET(
   const upstreamUrl = `${API_BASE_URLS[env]}/${path}${queryString ? `?${queryString}` : ''}`;
 
   const upstream = await fetch(upstreamUrl, {
-    headers: { 'x-admin-key': adminKey },
+    method,
+    headers: {
+      'x-admin-key': adminKey,
+      ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(method === 'GET' ? {} : { body: await request.text() }),
     cache: 'no-store',
   });
   return new NextResponse(await upstream.text(), {
     status: upstream.status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+type RouteContext = { params: Promise<{ path: string[] }> };
+const pathOf = async ({ params }: RouteContext) => (await params).path.map(encodeURIComponent).join('/');
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  const path = await pathOf(context);
+  if (!ALLOWED_PATH.test(path)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return forward(request, path, 'GET');
+}
+
+export async function POST(request: NextRequest, context: RouteContext) {
+  const path = await pathOf(context);
+  if (!WRITABLE_PATHS.POST.test(path)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return forward(request, path, 'POST');
+}
+
+export async function PUT(request: NextRequest, context: RouteContext) {
+  const path = await pathOf(context);
+  if (!WRITABLE_PATHS.PUT.test(path)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return forward(request, path, 'PUT');
 }
