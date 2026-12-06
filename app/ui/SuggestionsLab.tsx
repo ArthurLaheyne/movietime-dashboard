@@ -415,7 +415,7 @@ export default function SuggestionsLab() {
               )}
 
               {variant && (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
                   {variant.items.map((item) => {
                     const mark = marks[item.id];
                     return (

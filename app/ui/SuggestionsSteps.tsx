@@ -181,7 +181,7 @@ export function StepByStep({
             {shown.previous && (
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-slate-500">Étape {step - 1} : {steps[step - 2].label}</h3>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
                   {shown.previous.map((item, index) => (
                     <Poster
                       key={item.id}
@@ -195,7 +195,7 @@ export function StepByStep({
             )}
             <div>
               <h3 className="mb-2 text-sm font-semibold">Étape {step} : {current?.label}</h3>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
                 {shown.current.map((item, index) => {
                   const before = previousRank.get(item.id);
                   const badge = !shown.previous
