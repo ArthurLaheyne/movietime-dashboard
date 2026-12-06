@@ -30,6 +30,14 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { getApiUrl, useApiEnv, type ApiEnv } from '@/app/lib/api-env';
 import type { StatsUser } from '@/app/ui/UserGrid';
+import {
+  FilmSearch,
+  ReadsPanel,
+  VariantTracePanel,
+  sourcesText,
+  type Trace,
+  type VariantTrace,
+} from '@/app/ui/SuggestionsTrace';
 
 type ListName = 'toSee' | 'toRank';
 type Settings = Record<string, number>;
@@ -54,7 +62,9 @@ type PreviewItem = {
 };
 type Preview = {
   counts: { liked: number; seen: number; toBeSeen: number; excluded: number };
-  variants: Array<{ settings: Settings; items: PreviewItem[] }>;
+  variants: Array<{ settings: Settings; items: PreviewItem[]; trace?: VariantTrace }>;
+  // Déroulé (« À voir » seulement) : lectures communes et films vus pendant le calcul
+  trace?: Trace;
 };
 type Mark = { want?: boolean; seen?: boolean };
 type Column = { name: string; settings: Settings; editable: boolean };
@@ -273,6 +283,16 @@ export default function SuggestionsLab() {
           {preview.counts.excluded} films rangés ou passés. {LIST_QUESTIONS[list]}
         </p>
       )}
+      {preview?.trace && (
+        <div className="mb-4 flex flex-col gap-2">
+          <ReadsPanel reads={preview.trace.reads} films={preview.trace.films} />
+          <FilmSearch
+            trace={preview.trace}
+            variants={preview.variants.map((variant) => variant.trace)}
+            columnNames={columns.map((column) => column.name)}
+          />
+        </div>
+      )}
 
       <div className={`grid grid-cols-1 gap-4 ${columns.length > 2 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
         {columns.map((column, index) => {
@@ -351,6 +371,10 @@ export default function SuggestionsLab() {
                     </Button>
                   )}
                 </div>
+              )}
+
+              {variant?.trace && preview?.trace && (
+                <VariantTracePanel trace={variant.trace} films={preview.trace.films} settings={variant.settings} size={SIZE} />
               )}
 
               {variant && (
@@ -470,7 +494,18 @@ export default function SuggestionsLab() {
                   </li>
                 ))}
               </ul>
-              {detail.why.length > 0 && <p className="mt-2 text-xs text-slate-500">{detail.why.join(' · ')}</p>}
+              {preview?.trace ? (
+                <ul className="mt-2 text-xs text-slate-500">
+                  {sourcesText(preview.trace.films[detail.id], preview.trace.reads).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                  {detail.why.filter((w) => w.startsWith('à la place de')).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : (
+                detail.why.length > 0 && <p className="mt-2 text-xs text-slate-500">{detail.why.join(' · ')}</p>
+              )}
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setDetail(null)}>Fermer</Button>
