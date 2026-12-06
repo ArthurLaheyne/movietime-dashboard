@@ -39,6 +39,7 @@ import {
   type VariantTrace,
 } from '@/app/ui/SuggestionsTrace';
 import { AlgorithmPanel } from '@/app/ui/SuggestionsAlgorithm';
+import { StepByStep, type Step } from '@/app/ui/SuggestionsSteps';
 
 type ListName = 'toSee' | 'toRank';
 type Settings = Record<string, number>;
@@ -49,6 +50,7 @@ type ListSettings = {
   current: Settings;
   updatedAt: string | null;
   history: Array<{ updatedAt: string; settings: Settings | null }>;
+  steps?: Step[];
 };
 type PreviewItem = {
   id: number;
@@ -289,6 +291,17 @@ export default function SuggestionsLab() {
       <div className="mb-4">
         <AlgorithmPanel list={list} settings={listSettings?.current} />
       </div>
+
+      {list === 'toSee' && listSettings?.steps && (
+        <StepByStep
+          key={`${apiEnv}:${account?.userId ?? 'aucun'}`}
+          apiEnv={apiEnv}
+          userId={account ? account.userId : undefined}
+          steps={listSettings.steps}
+          settings={listSettings.current}
+          schema={listSettings.schema}
+        />
+      )}
 
       {error && <p className="mb-4 rounded bg-red-100 p-3 text-sm text-red-800">{error}</p>}
       {preview && (
