@@ -122,7 +122,7 @@ export function StepByStep({
       <div>
         <h2 className="text-lg font-semibold">Pas à pas</h2>
         <p className="text-sm text-slate-600">
-          De l’étape 1 (le modèle seul, à partir de tes coups de cœur) à la dernière (la vraie liste, sans les règles de saga, ni le retrait « probablement déjà vu », ni les recommandations TMDB), chaque étape ajoute
+          De l’étape 1 (le modèle seul, à partir de tes coups de cœur) à la dernière (la vraie liste, sans les règles de saga, ni le retrait « probablement déjà vu », ni les recommandations TMDB, ni les suites de sagas), chaque étape ajoute
           une seule chose. Le calcul d’une étape la compare à la précédente, sur les mêmes données, avec les mêmes
           réglages. Le modèle pèse toujours 1 : un poids de 0,4 veut dire « 0,4 fois le modèle ». Autres réglages : ceux en service, sauf
           ceux changés avec les curseurs d’une étape (pour le pas à pas seulement, rien n’est mis en service). Survoler
