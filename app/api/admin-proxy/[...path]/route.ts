@@ -4,6 +4,9 @@ import { NextRequest, NextResponse } from 'next/server';
 // sur Vercel et n'arrive jamais dans le navigateur.
 
 export const dynamic = 'force-dynamic';
+// Le premier aperçu « Suggestions » d'un compte peut prendre ~20 s côté API (détails TMDB pas
+// encore en cache) : sans cette ligne, Vercel coupait avant et renvoyait une 504.
+export const maxDuration = 60;
 
 // Domaines de l'API, pas les URL execute-api : ils suivent l'API quand elle change de
 // région ou de compte AWS (S25), sans redéploiement du dashboard.
