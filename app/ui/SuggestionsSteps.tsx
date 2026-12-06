@@ -84,8 +84,8 @@ export function StepByStep({
   const entryOf = new Map(schema.map((entry) => [entry.key, entry]));
   const labelOf = (key: string) => entryOf.get(key)?.label ?? key;
   const tried: Record<string, number> = { ...settings, ...overrides };
-  // Goûts proches au poids 1 si le réglage les coupe (même règle que l'API)
-  const used: Record<string, number> = { ...tried, tasteWeight: tried.tasteWeight > 0 ? tried.tasteWeight : 1 };
+  // Modèle toujours au poids 1 (même règle que l'API) : les autres poids se lisent par rapport à lui
+  const used: Record<string, number> = { ...tried, tasteWeight: 1 };
   const changed = Object.keys(overrides).filter((key) => overrides[key] !== settings[key]);
 
   const run = async (target: number) => {
@@ -124,7 +124,7 @@ export function StepByStep({
         <p className="text-sm text-slate-600">
           De l’étape 1 (le modèle seul, à partir de tes coups de cœur) à la dernière (la vraie liste, sans les règles de saga ni le retrait « probablement déjà vu »), chaque étape ajoute
           une seule chose. Le calcul d’une étape la compare à la précédente, sur les mêmes données, avec les mêmes
-          réglages. Réglages : ceux en service{settings.tasteWeight > 0 ? '' : ', avec goûts proches au poids 1'}, sauf
+          réglages. Le modèle pèse toujours 1 : un poids de 0,4 veut dire « 0,4 fois le modèle ». Autres réglages : ceux en service, sauf
           ceux changés avec les curseurs d’une étape (pour le pas à pas seulement, rien n’est mis en service). Survoler
           un film : ses points par critère.
         </p>
