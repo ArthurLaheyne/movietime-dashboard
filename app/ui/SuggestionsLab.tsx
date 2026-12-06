@@ -38,6 +38,7 @@ import {
   type Trace,
   type VariantTrace,
 } from '@/app/ui/SuggestionsTrace';
+import { AlgorithmPanel } from '@/app/ui/SuggestionsAlgorithm';
 
 type ListName = 'toSee' | 'toRank';
 type Settings = Record<string, number>;
@@ -275,6 +276,10 @@ export default function SuggestionsLab() {
           {loading ? <CircularProgress size={20} color="inherit" /> : 'Calculer'}
         </Button>
       </Paper>
+
+      <div className="mb-4">
+        <AlgorithmPanel list={list} settings={listSettings?.current} />
+      </div>
 
       {error && <p className="mb-4 rounded bg-red-100 p-3 text-sm text-red-800">{error}</p>}
       {preview && (
