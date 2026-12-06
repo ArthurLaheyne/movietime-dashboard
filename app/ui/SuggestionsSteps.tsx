@@ -11,10 +11,11 @@ import { useState } from 'react';
 import Paper from '@mui/material/Paper';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Slider from '@mui/material/Slider';
 import { getApiUrl, type ApiEnv } from '@/app/lib/api-env';
 
 export type Step = { label: string; help: string; keys: string[] };
-type SchemaEntry = { key: string; label: string };
+type SchemaEntry = { key: string; label: string; help: string; min: number; max: number; step: number };
 type Item = {
   id: number;
   title: string | null;
@@ -77,9 +78,15 @@ export function StepByStep({
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const labelOf = new Map(schema.map((entry) => [entry.key, entry.label]));
-  // Goûts proches au poids 1 si le réglage en service les coupe (même règle que l'API)
-  const used: Record<string, number> = { ...settings, tasteWeight: settings.tasteWeight > 0 ? settings.tasteWeight : 1 };
+  // Réglages changés dans le pas à pas seulement (curseurs de chaque étape), jamais mis en service.
+  // Ils valent pour toutes les étapes : la comparaison avec l'étape précédente ne mesure que l'étape.
+  const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const entryOf = new Map(schema.map((entry) => [entry.key, entry]));
+  const labelOf = (key: string) => entryOf.get(key)?.label ?? key;
+  const tried: Record<string, number> = { ...settings, ...overrides };
+  // Goûts proches au poids 1 si le réglage les coupe (même règle que l'API)
+  const used: Record<string, number> = { ...tried, tasteWeight: tried.tasteWeight > 0 ? tried.tasteWeight : 1 };
+  const changed = Object.keys(overrides).filter((key) => overrides[key] !== settings[key]);
 
   const run = async (target: number) => {
     if (userId === undefined) return;
@@ -91,7 +98,7 @@ export function StepByStep({
       const response = await fetch(getApiUrl('/admin/suggestions/preview', apiEnv), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ list: 'toSee', userId, size: SIZE, variants: counts.map((count) => ({ settings, steps: count })) }),
+        body: JSON.stringify({ list: 'toSee', userId, size: SIZE, variants: counts.map((count) => ({ settings: tried, steps: count })) }),
       });
       if (!response.ok) throw new Error(`Calcul impossible (${response.status})`);
       const data = await response.json();
@@ -116,10 +123,20 @@ export function StepByStep({
         <h2 className="text-lg font-semibold">Pas à pas</h2>
         <p className="text-sm text-slate-600">
           De l’étape 1 (le modèle seul, à partir de tes coups de cœur) à la dernière (la vraie liste, sans les règles de saga ni le retrait « probablement déjà vu »), chaque étape ajoute
-          une seule chose. Le calcul d’une étape la compare à la précédente, sur les mêmes données. Réglages : ceux en
-          service{settings.tasteWeight > 0 ? '' : ', avec goûts proches au poids 1'}. Survoler un film : ses points par
-          critère.
+          une seule chose. Le calcul d’une étape la compare à la précédente, sur les mêmes données, avec les mêmes
+          réglages. Réglages : ceux en service{settings.tasteWeight > 0 ? '' : ', avec goûts proches au poids 1'}, sauf
+          ceux changés avec les curseurs d’une étape (pour le pas à pas seulement, rien n’est mis en service). Survoler
+          un film : ses points par critère.
         </p>
+        {changed.length > 0 && (
+          <p className="mt-1 text-sm">
+            <b>Changés pour le pas à pas :</b>{' '}
+            {changed.map((key) => `${labelOf(key)} ${fmt(settings[key])} → ${fmt(overrides[key])}`).join(' · ')}{' '}
+            <Button size="small" onClick={() => setOverrides({})}>
+              Revenir au réglage en service
+            </Button>
+          </p>
+        )}
       </div>
 
       <ol className="flex flex-col gap-1 text-sm">
@@ -143,11 +160,32 @@ export function StepByStep({
             {step > 1 && <span className="font-normal text-slate-500"> (comparée à l’étape {step - 1})</span>}
           </p>
           <p>{current.help}</p>
-          {current.keys.length > 0 && (
-            <p className="text-slate-600">
-              {current.keys.map((key) => `${labelOf.get(key) ?? key} = ${fmt(used[key])}`).join(' · ')}
-            </p>
-          )}
+          {current.keys.map((key) => {
+            const entry = entryOf.get(key);
+            if (!entry) return null;
+            return (
+              <div key={key} className="mt-2 max-w-md">
+                <div className="flex justify-between">
+                  <span className={overrides[key] !== undefined && overrides[key] !== settings[key] ? 'font-semibold text-blue-700' : ''}>
+                    {entry.label}
+                  </span>
+                  <span className="tabular-nums">
+                    {fmt(used[key])}
+                    {used[key] !== settings[key] && <span className="text-slate-500"> (en service : {fmt(settings[key])})</span>}
+                  </span>
+                </div>
+                <Slider
+                  size="small"
+                  min={entry.min}
+                  max={entry.max}
+                  step={entry.step}
+                  value={tried[key]}
+                  onChange={(_, next) => setOverrides((previous) => ({ ...previous, [key]: next as number }))}
+                />
+                <p className="text-xs text-slate-500">{entry.help}</p>
+              </div>
+            );
+          })}
           <div className="mt-2 flex gap-2">
             <Button variant="contained" size="small" disabled={userId === undefined || loading} onClick={() => run(step)}>
               {loading ? <CircularProgress size={18} color="inherit" /> : `Calculer l’étape ${step}`}
