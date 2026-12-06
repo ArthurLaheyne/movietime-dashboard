@@ -68,7 +68,9 @@ type Preview = {
   trace?: Trace;
 };
 type Mark = { want?: boolean; seen?: boolean };
-type Column = { name: string; settings: Settings; editable: boolean };
+// modelOnly (« À voir ») : les films du modèle « goûts proches » dans son ordre, sans critère ni
+// filtre ; pas de réglage, pas de mise en service
+type Column = { name: string; settings: Settings; editable: boolean; modelOnly?: boolean };
 type Account = { userId: string | null; label: string };
 
 const LIST_LABELS: Record<ListName, string> = { toSee: 'À voir', toRank: 'Déjà vus ?' };
@@ -196,7 +198,7 @@ export default function SuggestionsLab() {
           list,
           userId: account.userId,
           size: SIZE,
-          variants: columns.map((column) => ({ settings: column.settings })),
+          variants: columns.map((column) => ({ settings: column.settings, modelOnly: column.modelOnly })),
         }),
       });
       if (!response.ok) throw new Error(`Calcul impossible (${response.status})`);
@@ -216,6 +218,13 @@ export default function SuggestionsLab() {
     setColumns((previous) => [
       ...previous,
       { name: `Variante ${String.fromCharCode(65 + previous.length)}`, settings: { ...listSettings.current }, editable: true },
+    ]);
+
+  const addModelOnlyColumn = () =>
+    listSettings &&
+    setColumns((previous) => [
+      ...previous,
+      { name: 'Modèle seul', settings: { ...listSettings.current }, editable: true, modelOnly: true },
     ]);
 
   const removeColumn = (index: number) => setColumns((previous) => previous.filter((_, i) => i !== index));
@@ -316,7 +325,15 @@ export default function SuggestionsLab() {
                 )}
               </div>
 
-              {listSettings && (
+              {column.modelOnly && (
+                <p className="text-xs text-slate-500">
+                  Les films du modèle « goûts proches » dans son ordre, et rien d’autre : pas de note, de récence, de
+                  genres ni de recommandations, aucun filtre (date, affiche, votes, un film par saga). Seuls les films
+                  déjà rangés ou passés manquent : le modèle ne les propose pas. Score = proximité, 1 pour le premier.
+                </p>
+              )}
+
+              {listSettings && !column.modelOnly && (
                 <Accordion disableGutters elevation={0} className="border border-slate-200">
                   <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                     <span className="text-sm">
@@ -362,14 +379,16 @@ export default function SuggestionsLab() {
 
               {column.editable && (
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={!changed}
-                    onClick={() => setConfirm({ settings: column.settings, label: column.name })}
-                  >
-                    Utiliser ce réglage
-                  </Button>
+                  {!column.modelOnly && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={!changed}
+                      onClick={() => setConfirm({ settings: column.settings, label: column.name })}
+                    >
+                      Utiliser ce réglage
+                    </Button>
+                  )}
                   {columns.length > 2 && (
                     <Button size="small" color="inherit" onClick={() => removeColumn(index)}>
                       Retirer
@@ -436,9 +455,16 @@ export default function SuggestionsLab() {
       </div>
 
       {columns.length > 0 && columns.length < MAX_COLUMNS && (
-        <Button className="mt-3" size="small" onClick={addColumn}>
-          Ajouter une variante
-        </Button>
+        <div className="mt-3 flex gap-2">
+          <Button size="small" onClick={addColumn}>
+            Ajouter une variante
+          </Button>
+          {list === 'toSee' && !columns.some((column) => column.modelOnly) && (
+            <Button size="small" onClick={addModelOnlyColumn}>
+              Ajouter : modèle seul
+            </Button>
+          )}
+        </div>
       )}
 
       {listSettings && (
