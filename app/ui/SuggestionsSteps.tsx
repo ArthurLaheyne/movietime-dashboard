@@ -115,7 +115,7 @@ export function StepByStep({
       <div>
         <h2 className="text-lg font-semibold">Pas à pas</h2>
         <p className="text-sm text-slate-600">
-          De l’étape 1 (le modèle seul, à partir de tes coups de cœur) à la dernière (la vraie liste), chaque étape ajoute
+          De l’étape 1 (le modèle seul, à partir de tes coups de cœur) à la dernière (la vraie liste, sans les règles de saga), chaque étape ajoute
           une seule chose. Le calcul d’une étape la compare à la précédente, sur les mêmes données. Réglages : ceux en
           service{settings.tasteWeight > 0 ? '' : ', avec goûts proches au poids 1'}. Survoler un film : ses points par
           critère.
