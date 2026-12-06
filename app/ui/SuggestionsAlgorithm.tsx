@@ -24,10 +24,7 @@ vus      ← films vus
 exclus   ← aimés ∪ vus ∪ àVoir ∪ passés dans le Swipeur     # jamais proposés
 
 ──── ÉTAPE 1 : lectures, en parallèle ──────────────────────────────────────
-# (a) lancée dès l'étape 0, en même temps que les autres
-goûtsProches ← GOÛTS_PROCHES(aimés, exclus)                 # voir plus bas
-
-# (b) films de départ, tirés au hasard (tirage fixe dans le dashboard)
+# (a) films de départ, tirés au hasard (tirage fixe dans le dashboard)
 départs ← 30 parmi aimés                     (sorte = coup de cœur)
         + 15 parmi (vus − aimés)             (sorte = vu)
         + 15 parmi àVoir                     (sorte = à voir)
@@ -42,8 +39,11 @@ EN PARALLÈLE (8 appels TMDB à la fois, réponses gardées 24 h) :
   profil    ← fiches TMDB de 150 films tirés parmi (aimés ∪ vus)
               part de chaque genre, ramenée à 1 pour le genre le plus rangé
 
-# (c) quand (b) est fini
+# (b) quand (a) est fini, en parallèle
 fiches des manquants ← TMDB (fiche de chaque film)
+goûtsProches ← GOÛTS_PROCHES(aimés, exclus)                 # voir plus bas
+              # pas avant : sur une Lambda neuve, le chargement du modèle
+              # ralentissait les lectures TMDB (pages perdues au-delà de 5 s)
 suiteDeSaga ← POUR chaque saga : le manquant SORTI le plus ancien     # 1 film par saga
 
 ──── ÉTAPE 2 : candidats (sans doublon, un film peut venir de plusieurs sources) ────
