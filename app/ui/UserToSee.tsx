@@ -88,6 +88,8 @@ export default function UserToSee({ userId }: { userId: string }) {
   const [result, setResult] = useState<{ key: string; data?: ToSeeData; error?: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [computing, setComputing] = useState(false);
+  // Échec du calcul, à part : la liste lue reste affichée
+  const [computeError, setComputeError] = useState<{ key: string; message: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,13 +115,14 @@ export default function UserToSee({ userId }: { userId: string }) {
       : '';
     if (!window.confirm(`Recalculer la liste du jour (${apiEnv === 'prod' ? 'PROD' : 'staging'}) ?${warning}`)) return;
     setComputing(true);
+    setComputeError(null);
     try {
       const res = await fetch(getApiUrl(`/admin/users/${encodeURIComponent(userId)}/to-see/compute`, apiEnv), { method: 'POST' });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? body?.message ?? `HTTP ${res.status}`);
       setResult({ key, data: body as ToSeeData });
     } catch (err) {
-      setResult({ key, error: err instanceof Error ? err.message : String(err) });
+      setComputeError({ key, message: err instanceof Error ? err.message : String(err) });
     } finally {
       setComputing(false);
     }
@@ -137,6 +140,7 @@ export default function UserToSee({ userId }: { userId: string }) {
         </Button>
       </div>
       {current?.error && <p className="text-sm text-slate-600">Liste illisible : {current.error}</p>}
+      {computeError?.key === key && <p className="mb-1 text-sm text-red-700">Calcul impossible : {computeError.message}</p>}
       {!current && <Skeleton variant="rounded" height={220} />}
       {current?.data && (
         <>
