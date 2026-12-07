@@ -8,7 +8,7 @@ import { useApiEnv } from '@/app/lib/api-env';
 
 type PageMenuProps = {
   // Absent : page hors menu (page utilisateur), aucun lien en surbrillance.
-  current?: 'home' | 'suggestions' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
+  current?: 'home' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
 };
 
 // Accueil = chiffres d'activité ; les pages d'avant (v1) sont rangées dans « Outils ».
@@ -41,16 +41,6 @@ export default function PageMenu({ current }: PageMenuProps) {
             }
           >
             {HOME_LINK.label}
-          </Link>
-          <Link
-            href="/suggestions"
-            className={
-              current === 'suggestions'
-                ? 'rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-900 transition'
-                : 'rounded-md bg-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-300'
-            }
-          >
-            Suggestions
           </Link>
           <span className="ml-3 text-xs font-medium uppercase tracking-wide text-slate-300">Outils</span>
           {LINKS.map((link) => {

@@ -4,8 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 // sur Vercel et n'arrive jamais dans le navigateur.
 
 export const dynamic = 'force-dynamic';
-// Le premier aperçu « Suggestions » d'un compte peut prendre ~20 s côté API (détails TMDB pas
-// encore en cache) : sans cette ligne, Vercel coupait avant et renvoyait une 504.
+// La liste « À voir » d'une personne (page utilisateur) lit jusqu'à 300 fiches TMDB : quelques
+// secondes si elles ne sont pas en cache ; sans cette ligne, Vercel coupe à 10 s (504).
 export const maxDuration = 60;
 
 // Domaines de l'API, pas les URL execute-api : ils suivent l'API quand elle change de
@@ -22,13 +22,9 @@ const ADMIN_API_KEYS = {
 
 // Uniquement les lectures dont le dashboard a besoin : pas de proxy ouvert.
 const ALLOWED_PATH = /^(admin\/.+|logs|events\/.+)$/;
-// Écritures : seulement la page « Suggestions » (aperçus calculés, mise en service d'un réglage).
-const WRITABLE_PATHS: Record<'POST' | 'PUT', RegExp> = {
-  POST: /^admin\/suggestions\/preview$/,
-  PUT: /^admin\/suggestions\/settings\/(toSee|toRank)$/,
-};
+// Aucune écriture : la page « Suggestions » (seule à écrire) a été supprimée le 2026-12-07.
 
-async function forward(request: NextRequest, path: string, method: 'GET' | 'POST' | 'PUT') {
+async function forward(request: NextRequest, path: string) {
   const env = request.nextUrl.searchParams.get('apiEnv') === 'dev' ? 'dev' : 'prod';
   const adminKey = ADMIN_API_KEYS[env];
   if (!adminKey) {
@@ -41,12 +37,7 @@ async function forward(request: NextRequest, path: string, method: 'GET' | 'POST
   const upstreamUrl = `${API_BASE_URLS[env]}/${path}${queryString ? `?${queryString}` : ''}`;
 
   const upstream = await fetch(upstreamUrl, {
-    method,
-    headers: {
-      'x-admin-key': adminKey,
-      ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
-    },
-    ...(method === 'GET' ? {} : { body: await request.text() }),
+    headers: { 'x-admin-key': adminKey },
     cache: 'no-store',
   });
   return new NextResponse(await upstream.text(), {
@@ -63,21 +54,5 @@ export async function GET(request: NextRequest, context: RouteContext) {
   if (!ALLOWED_PATH.test(path)) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
-  return forward(request, path, 'GET');
-}
-
-export async function POST(request: NextRequest, context: RouteContext) {
-  const path = await pathOf(context);
-  if (!WRITABLE_PATHS.POST.test(path)) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  }
-  return forward(request, path, 'POST');
-}
-
-export async function PUT(request: NextRequest, context: RouteContext) {
-  const path = await pathOf(context);
-  if (!WRITABLE_PATHS.PUT.test(path)) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  }
-  return forward(request, path, 'PUT');
+  return forward(request, path);
 }
