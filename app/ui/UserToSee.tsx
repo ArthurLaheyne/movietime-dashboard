@@ -2,9 +2,11 @@
 
 // Liste « À voir » du jour d'une personne, sur sa page (demande d'Arthur du 2026-12-07, à la place
 // de la page « Suggestions ») : les films que lit la carte « Suggéré pour vous » de l'accueil de
-// l'app, dans leur ordre, tels qu'enregistrés. Lecture seule : rien n'est calculé ici, la liste
-// est recalculée par l'app à la première ouverture de l'accueil de chaque jour (Paris).
-// API : GET /admin/users/{id}/to-see (movietime-api, src/handlers/toSeeToday.js).
+// l'app, dans leur ordre, tels qu'enregistrés. L'app recalcule la liste à la première ouverture
+// de l'accueil de chaque jour (Paris) ; « Calculer » la recalcule tout de suite pour n'importe
+// qui (demande d'Arthur du 2026-12-07), comme cette première ouverture : croix du jour remises à
+// zéro. API : GET /admin/users/{id}/to-see et POST …/to-see/compute (movietime-api,
+// src/handlers/toSeeToday.js).
 
 import { useEffect, useState } from 'react';
 import Paper from '@mui/material/Paper';
@@ -85,6 +87,7 @@ export default function UserToSee({ userId }: { userId: string }) {
   const key = `${apiEnv}:${userId}`;
   const [result, setResult] = useState<{ key: string; data?: ToSeeData; error?: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [computing, setComputing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,12 +105,37 @@ export default function UserToSee({ userId }: { userId: string }) {
   }, [apiEnv, userId]);
 
   const current = result?.key === key ? result : null;
+
+  const compute = async () => {
+    const skipped = current?.data?.today ? current.data.items.filter((item) => item.status === 'skipped').length : 0;
+    const warning = skipped
+      ? `\n\nLes ${skipped} film(s) passé(s) à la croix aujourd’hui reviendront dans la liste.`
+      : '';
+    if (!window.confirm(`Recalculer la liste du jour (${apiEnv === 'prod' ? 'PROD' : 'staging'}) ?${warning}`)) return;
+    setComputing(true);
+    try {
+      const res = await fetch(getApiUrl(`/admin/users/${encodeURIComponent(userId)}/to-see/compute`, apiEnv), { method: 'POST' });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? body?.message ?? `HTTP ${res.status}`);
+      setResult({ key, data: body as ToSeeData });
+    } catch (err) {
+      setResult({ key, error: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setComputing(false);
+    }
+  };
+
   const items = current?.data?.items ?? [];
   const shown = showAll ? items : items.slice(0, FIRST_SHOWN);
 
   return (
     <Paper elevation={0} className="rounded-xl p-5">
-      <h2 className="mb-1 text-sm font-semibold text-slate-800">Suggéré pour vous · liste « À voir » du jour</h2>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-800">Suggéré pour vous · liste « À voir » du jour</h2>
+        <Button variant="outlined" size="small" onClick={compute} disabled={computing || !current} sx={{ textTransform: 'none' }}>
+          {computing ? 'Calcul…' : 'Calculer la liste'}
+        </Button>
+      </div>
       {current?.error && <p className="text-sm text-slate-600">Liste illisible : {current.error}</p>}
       {!current && <Skeleton variant="rounded" height={220} />}
       {current?.data && (

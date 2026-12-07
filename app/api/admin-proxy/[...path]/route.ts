@@ -22,9 +22,10 @@ const ADMIN_API_KEYS = {
 
 // Uniquement les lectures dont le dashboard a besoin : pas de proxy ouvert.
 const ALLOWED_PATH = /^(admin\/.+|logs|events\/.+)$/;
-// Aucune écriture : la page « Suggestions » (seule à écrire) a été supprimée le 2026-12-07.
+// Seule écriture : le recalcul de la liste « À voir » du jour d'une personne (page utilisateur).
+const WRITABLE_PATH = /^admin\/users\/[^/]+\/to-see\/compute$/;
 
-async function forward(request: NextRequest, path: string) {
+async function forward(request: NextRequest, path: string, method: 'GET' | 'POST' = 'GET') {
   const env = request.nextUrl.searchParams.get('apiEnv') === 'dev' ? 'dev' : 'prod';
   const adminKey = ADMIN_API_KEYS[env];
   if (!adminKey) {
@@ -37,6 +38,7 @@ async function forward(request: NextRequest, path: string) {
   const upstreamUrl = `${API_BASE_URLS[env]}/${path}${queryString ? `?${queryString}` : ''}`;
 
   const upstream = await fetch(upstreamUrl, {
+    method,
     headers: { 'x-admin-key': adminKey },
     cache: 'no-store',
   });
@@ -55,4 +57,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
   return forward(request, path);
+}
+
+export async function POST(request: NextRequest, context: RouteContext) {
+  const path = await pathOf(context);
+  if (!WRITABLE_PATH.test(path)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return forward(request, path, 'POST');
 }
