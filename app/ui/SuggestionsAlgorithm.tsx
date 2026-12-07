@@ -11,8 +11,8 @@ import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
-const TO_SEE = `Sert à : rien dans l'app pour l'instant (film de la semaine et carte de l'accueil à venir).
-Calculée seulement ici, dans l'aperçu. Algorithme retenu le 2026-12-06 avec le pas à pas.
+const TO_SEE = `Sert à : la carte « À voir » de l'accueil (film du jour) ; le film de la semaine à venir.
+Algorithme retenu le 2026-12-06 avec le pas à pas.
 
 ENTRÉE  compte, réglages
 SORTIE  liste ordonnée de films (20 par défaut dans l'aperçu, 300 au plus)
@@ -23,8 +23,10 @@ aimés    ← coups de cœur
 exclus   ← aimés ∪ vus ∪ àVoir ∪ passés dans le Swipeur     # jamais proposés
 
 ──── ÉTAPE 1 : goûts proches (seule source) ────────────────────────────────
-candidats ← les {tasteCandidates} premiers de GOÛTS_PROCHES(aimés, exclus)
+candidats ← GOÛTS_PROCHES(aimés, exclus)          # jusqu'à 300 films
             # date, note, votes, affiche oui/non : lus dans le fichier du modèle
+            # liste du jour : les filtres de l'étape 2 sont appliqués pendant la
+            # sélection (300 films valables) ; aperçu : après (pour le pas à pas)
 
 ──── ÉTAPE 2 : filtres, dans cet ordre ─────────────────────────────────────
 retirer SI pas de date de sortie               « sans date »
@@ -43,8 +45,13 @@ score ← 1 × proche                  # le socle, poids fixe
       + {recencyWeight} × récence
 trier par score décroissant (égalité : plus petit identifiant TMDB d'abord)
 
-──── AFFICHAGE ─────────────────────────────────────────────────────────────
-fiche TMDB (titre, affiche) des films affichés seulement
+──── CARTE DE L'ACCUEIL (GET /movies/to-see/today) ─────────────────────────
+SI la liste gardée du compte date d'un autre jour (Paris) :
+  recalculer, l'écraser (les croix de la veille sont oubliées)
+film du jour ← premier de la liste ni passé à la croix aujourd'hui,
+               ni rangé ou passé dans le Swipeur depuis le calcul
+fiche TMDB (titre, images) du seul film renvoyé
+croix (POST …/skip) : film passé pour la journée, renvoie le suivant
 
 ──── TROUS ACCEPTÉS (pour le moment) ───────────────────────────────────────
 aucun film sorti après la fin des données du modèle (fin 2023)
@@ -57,7 +64,7 @@ GOÛTS_PROCHES(aimés, exclus)                     # modèle chargé une fois pa
   x ← vecteur de la personne (64 nombres) calculé à partir de connus
       # x = (YᵀY + λI + Σ (c−1)·y·yᵀ)⁻¹ · Σ c·y, y = vecteur de chaque film connu
   POUR chaque film du modèle hors exclus : s ← x · vecteur(film)
-  garder les 200 meilleurs ; score ← s / s du premier          # 1 = le plus proche
+  garder les 300 meilleurs ; score ← s / s du premier          # 1 = le plus proche
 
 Écartés le 2026-12-06 (encore dans le code, coupés) : recommandations TMDB,
 populaires et mieux notés TMDB, suites de sagas, genres préférés,
