@@ -21,6 +21,8 @@ type SentEntry = {
   tokens: number;
   pushed: number;
   manual?: boolean;
+  // Film de repli (sans liste « À voir ») : Top 100, populaires, « En ce moment »
+  fallback?: boolean;
 };
 type WeeklyData = { enabled: boolean | null; tokens: number; sent: SentEntry[] };
 type SendStatus = 'sent' | 'already_sent' | 'no_movie' | 'no_token' | 'disabled';
@@ -29,7 +31,7 @@ const POSTER_BASE = 'https://image.tmdb.org/t/p/w154';
 const STATUS_TEXT: Record<SendStatus, string> = {
   sent: 'Envoyé',
   already_sent: 'Déjà servie cette semaine',
-  no_movie: 'Rien à envoyer : liste vide ou tous ses films déjà envoyés',
+  no_movie: 'Rien à envoyer : liste et films de repli tous déjà envoyés ou rangés',
   no_token: 'Aucun appareil joignable',
   disabled: 'Interrupteur coupé',
 };
@@ -84,7 +86,8 @@ export default function UserWeeklyMovie({ userId }: { userId: string }) {
       const status = body?.result?.status as SendStatus;
       const title = body?.result?.movie?.title;
       setResult({ key, data: { enabled: body.enabled, tokens: body.tokens, sent: body.sent } });
-      setSendResult({ key, message: `${STATUS_TEXT[status] ?? status}${title ? ` : ${title}` : ''}`, error: status !== 'sent' });
+      const fallbackNote = body?.result?.fallback ? ' (repli : pas de liste « À voir »)' : '';
+      setSendResult({ key, message: `${STATUS_TEXT[status] ?? status}${title ? ` : ${title}` : ''}${fallbackNote}`, error: status !== 'sent' });
     } catch (err) {
       setSendResult({ key, message: `Envoi impossible : ${err instanceof Error ? err.message : String(err)}`, error: true });
     } finally {
@@ -124,6 +127,7 @@ export default function UserWeeklyMovie({ userId }: { userId: string }) {
                   <span className="text-xs text-slate-500">{sentAt(entry.datetime)}</span>
                   <span className="text-xs text-slate-500">
                     {entry.pushed}/{entry.tokens} push{entry.manual ? ' · depuis le dashboard' : ''}
+                    {entry.fallback ? ' · repli (à découvrir)' : ''}
                   </span>
                 </li>
               ))}
