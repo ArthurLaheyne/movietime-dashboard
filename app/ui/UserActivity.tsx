@@ -19,6 +19,7 @@ import HistoryIcon from '@mui/icons-material/History';
 import { getApiUrl, useApiEnv } from '@/app/lib/api-env';
 import { Avatar } from '@/app/ui/UserGrid';
 import UserToSee from '@/app/ui/UserToSee';
+import UserWeeklyMovie from '@/app/ui/UserWeeklyMovie';
 
 const SERIES_1 = '#257de0';
 const TIME_ZONE = 'Europe/Paris';
@@ -593,6 +594,8 @@ export default function UserActivity({ userId }: { userId: string }) {
       </div>
 
       <UserToSee userId={userId} />
+
+      <UserWeeklyMovie userId={userId} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card title="Fil d’activité" className="md:col-span-2">
