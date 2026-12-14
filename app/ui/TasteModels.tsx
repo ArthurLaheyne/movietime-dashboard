@@ -7,7 +7,7 @@
 // API : GET /admin/taste-models, GET /admin/taste-models/try, GET /admin/movies/search
 // (movietime-api, src/handlers/tasteModels.js).
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
@@ -257,7 +257,12 @@ export default function TasteModels() {
       {!movies.length && <p className="text-sm text-slate-300">Ajoutez un ou plusieurs films pour voir ce que propose chaque modèle.</p>}
       {movies.length > 0 && current?.error && <p className="text-sm text-red-300">Essai impossible : {current.error}</p>}
       {movies.length > 0 && selected.length > 0 && (
-        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${selected.length}, minmax(0, 1fr))` }}>
+        // Téléphone : un modèle sous l'autre (côte à côte, 6 colonnes de 3 affiches sont illisibles) ;
+        // écran large : un modèle par colonne
+        <div
+          className="grid grid-cols-1 gap-4 lg:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]"
+          style={{ '--columns': selected.length } as CSSProperties}
+        >
           {selected.map((name) => {
             const result = current?.data?.find((r) => r.model === name);
             return (
