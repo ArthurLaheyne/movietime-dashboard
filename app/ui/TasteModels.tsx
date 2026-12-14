@@ -22,7 +22,7 @@ type Fiche = {
   etiquettes?: number;
   banc?: { personnes: number; resultats: Record<string, { dejaVu: number; decouverte: number; vuApres: number }> };
 };
-type Model = { name: string; type: 'gouts' | 'contenu'; fiche: Fiche | null };
+type Model = { name: string; type: 'gouts' | 'contenu' | 'voisins'; fiche: Fiche | null };
 type Movie = { id: number; title: string | null; posterPath: string | null; releaseDate: string | null };
 type Item = Movie & { score: number; reasons: Array<{ kind: string; name: string }> };
 type Result = { model: string; type?: string; known?: number; items: Item[]; error?: string; loadMs?: number; rankMs?: number };
@@ -39,7 +39,9 @@ const KIND_LABELS: Record<string, string> = {
   pays: 'pays',
   langue: 'langue',
   decennie: 'époque',
+  avec: 'aimé avec',
 };
+const TYPE_LABELS: Record<Model['type'], string> = { gouts: 'goûts', contenu: 'contenu', voisins: 'aimés ensemble' };
 
 async function getJson<T>(path: string, env: ApiEnv): Promise<T> {
   const res = await fetch(getApiUrl(path, env), { cache: 'no-store' });
@@ -63,7 +65,7 @@ function Poster({ movie, size = 'w-full' }: { movie: Movie; size?: string }) {
 function ModelSummary({ model }: { model: Model }) {
   const fiche = model.fiche;
   if (model.name === 'prod') return <span>modèle de l’app</span>;
-  if (model.type === 'contenu') return <span>contenu · {fiche?.etiquettes ?? '?'} étiquettes</span>;
+  if (model.type !== 'gouts') return <span>{TYPE_LABELS[model.type] ?? model.type}</span>;
   const banc = fiche?.banc?.resultats?.modele;
   return (
     <span>
@@ -268,6 +270,10 @@ export default function TasteModels() {
             return (
               <Paper key={name} elevation={0} className="rounded-xl p-4">
                 <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
+                {/* Fonctionnement du modèle (fiche écrite à sa création, tools/taste-model) */}
+                {list.find((m) => m.name === name)?.fiche?.description && (
+                  <p className="mb-1 text-xs leading-snug text-slate-600">{list.find((m) => m.name === name)?.fiche?.description}</p>
+                )}
                 {result && !result.error && (
                   <p className="mb-3 text-xs text-slate-500">
                     {result.known} / {movies.length} film{movies.length > 1 ? 's' : ''} connu{result.known && result.known > 1 ? 's' : ''} · {result.rankMs} ms
