@@ -8,11 +8,13 @@ import { useApiEnv } from '@/app/lib/api-env';
 
 type PageMenuProps = {
   // Absent : page hors menu (page utilisateur), aucun lien en surbrillance.
-  current?: 'home' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
+  current?: 'home' | 'models' | 'logs' | 'sessions' | 'roulette-sessions' | 'regenerates';
 };
 
 // Accueil = chiffres d'activité ; les pages d'avant (v1) sont rangées dans « Outils ».
 const HOME_LINK = { href: '/', label: 'Accueil', key: 'home' as const };
+// Modèles de suggestion (2026-12-14) : à côté de l'accueil, hors des outils d'avant
+const MODELS_LINK = { href: '/models', label: 'Modèles', key: 'models' as const };
 const LINKS: Array<{ href: string; label: string; key: PageMenuProps['current'] }> = [
   { href: '/logs', label: 'Logs', key: 'logs' },
   { href: '/sessions', label: 'Sessions', key: 'sessions' },
@@ -42,6 +44,19 @@ export default function PageMenu({ current }: PageMenuProps) {
           >
             {HOME_LINK.label}
           </Link>
+          {[MODELS_LINK].map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={
+                current === link.key
+                  ? 'rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-900 transition'
+                  : 'rounded-md bg-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-300'
+              }
+            >
+              {link.label}
+            </Link>
+          ))}
           <span className="ml-3 text-xs font-medium uppercase tracking-wide text-slate-300">Outils</span>
           {LINKS.map((link) => {
             const isActive = link.key === current;
