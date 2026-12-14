@@ -29,6 +29,14 @@ type Result = { model: string; type?: string; known?: number; items: Item[]; err
 type Ranking = 'close' | 'toSee';
 
 const POSTER = 'https://image.tmdb.org/t/p/w154';
+// Films à ajouter d'un clic (choisis par Arthur le 2026-12-14) ; affiche lue dans la réponse de l'essai
+const QUICK_PICKS: Movie[] = [
+  { id: 12144, title: 'Le Petit Dinosaure', posterPath: null, releaseDate: '1988' },
+  { id: 155, title: 'The Dark Knight', posterPath: null, releaseDate: '2008' },
+  { id: 601, title: 'E.T. l’extra-terrestre', posterPath: null, releaseDate: '1982' },
+  { id: 637, title: 'La vie est belle', posterPath: null, releaseDate: '1997' },
+  { id: 585, title: 'Monstres & Cie', posterPath: null, releaseDate: '2001' },
+];
 const MAX_MODELS = 6;
 const KIND_LABELS: Record<string, string> = {
   real: 'réal.',
@@ -146,7 +154,7 @@ export default function TasteModels() {
   const [chosen, setChosen] = useState<string[] | null>(null); // null : tous (jusqu'à 6)
   const [movies, setMovies] = useState<Movie[]>([]);
   const [ranking, setRanking] = useState<Ranking>('close');
-  const [results, setResults] = useState<{ key: string; data?: Result[]; error?: string } | null>(null);
+  const [results, setResults] = useState<{ key: string; data?: Result[]; movies?: Movie[]; error?: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,8 +176,8 @@ export default function TasteModels() {
     const path = `/admin/taste-models/try?movies=${movies.map((m) => m.id).join(',')}&models=${selected
       .map(encodeURIComponent)
       .join(',')}&ranking=${ranking}`;
-    getJson<{ results: Result[] }>(path, apiEnv)
-      .then((body) => !cancelled && setResults({ key, data: body.results }))
+    getJson<{ results: Result[]; movies: Movie[] }>(path, apiEnv)
+      .then((body) => !cancelled && setResults({ key, data: body.results, movies: body.movies }))
       .catch((err) => !cancelled && setResults({ key, error: err instanceof Error ? err.message : String(err) }));
     return () => {
       cancelled = true;
@@ -183,6 +191,10 @@ export default function TasteModels() {
     setChosen(next.slice(0, MAX_MODELS));
   };
   const current = results?.key === key ? results : null;
+  // Affiche d'un film ajouté sans elle (raccourcis) : celle que renvoie l'essai
+  const withPoster = (movie: Movie) =>
+    movie.posterPath ? movie : { ...movie, posterPath: current?.movies?.find((m) => m.id === movie.id)?.posterPath ?? null };
+  const addMovie = (movie: Movie) => !movies.some((m) => m.id === movie.id) && setMovies([...movies, movie]);
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4">
@@ -194,7 +206,7 @@ export default function TasteModels() {
             <div className="flex flex-wrap items-start gap-3">
               {movies.map((movie) => (
                 <div key={movie.id} className="relative w-20">
-                  <Poster movie={movie} />
+                  <Poster movie={withPoster(movie)} />
                   <button
                     type="button"
                     aria-label={`Retirer ${movie.title}`}
@@ -206,10 +218,20 @@ export default function TasteModels() {
                   <p className="mt-1 line-clamp-2 text-xs text-slate-700">{movie.title}</p>
                 </div>
               ))}
-              <MovieSearch
-                env={apiEnv}
-                onPick={(movie) => !movies.some((m) => m.id === movie.id) && setMovies([...movies, movie])}
-              />
+              <MovieSearch env={apiEnv} onPick={addMovie} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-500">Raccourcis :</span>
+              {QUICK_PICKS.filter((pick) => !movies.some((m) => m.id === pick.id)).map((pick) => (
+                <button
+                  key={pick.id}
+                  type="button"
+                  onClick={() => addMovie(pick)}
+                  className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  + {pick.title}
+                </button>
+              ))}
             </div>
           </div>
           <div>
