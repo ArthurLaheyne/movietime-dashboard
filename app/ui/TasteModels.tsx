@@ -7,7 +7,7 @@
 // API : GET /admin/taste-models, GET /admin/taste-models/try, GET /admin/movies/search
 // (movietime-api, src/handlers/tasteModels.js).
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
@@ -154,6 +154,8 @@ export default function TasteModels() {
   const [chosen, setChosen] = useState<string[] | null>(null); // null : tous (jusqu'à 6)
   const [movies, setMovies] = useState<Movie[]>([]);
   const [ranking, setRanking] = useState<Ranking>('close');
+  const [tab, setTab] = useState<string | null>(null); // téléphone : modèle affiché
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [results, setResults] = useState<{ key: string; data?: Result[]; movies?: Movie[]; error?: string } | null>(null);
 
   useEffect(() => {
@@ -194,6 +196,13 @@ export default function TasteModels() {
   // Affiche d'un film ajouté sans elle (raccourcis) : celle que renvoie l'essai
   const withPoster = (movie: Movie) =>
     movie.posterPath ? movie : { ...movie, posterPath: current?.movies?.find((m) => m.id === movie.id)?.posterPath ?? null };
+  const activeTab = tab && selected.includes(tab) ? tab : selected[0];
+  // Changer d'onglet ramène en haut des résultats si on était descendu dans la liste précédente
+  const showTab = (name: string) => {
+    setTab(name);
+    const box = resultsRef.current;
+    if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
+  };
   const addMovie = (movie: Movie) => !movies.some((m) => m.id === movie.id) && setMovies([...movies, movie]);
 
   return (
@@ -281,16 +290,31 @@ export default function TasteModels() {
       {!movies.length && <p className="text-sm text-slate-300">Ajoutez un ou plusieurs films pour voir ce que propose chaque modèle.</p>}
       {movies.length > 0 && current?.error && <p className="text-sm text-red-300">Essai impossible : {current.error}</p>}
       {movies.length > 0 && selected.length > 0 && (
-        // Téléphone : un modèle sous l'autre (côte à côte, 6 colonnes de 3 affiches sont illisibles) ;
-        // écran large : un modèle par colonne
-        <div
-          className="grid grid-cols-1 gap-4 lg:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]"
-          style={{ '--columns': selected.length } as CSSProperties}
-        >
+        // Téléphone : un onglet par modèle, collé en haut de l'écran, et seulement les résultats de l'onglet choisi ;
+        // écran large : un modèle par colonne, sans onglets
+        <div ref={resultsRef} className="flex flex-col gap-3">
+          <div className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-[#2a2827]/95 px-1 py-2 lg:hidden">
+            {selected.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => showTab(name)}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold ${
+                  name === activeTab ? 'border-white bg-white text-slate-900' : 'border-slate-500 text-slate-200'
+                }`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <div
+            className="grid grid-cols-1 gap-4 lg:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]"
+            style={{ '--columns': selected.length } as CSSProperties}
+          >
           {selected.map((name) => {
             const result = current?.data?.find((r) => r.model === name);
             return (
-              <Paper key={name} elevation={0} className="rounded-xl p-4">
+              <Paper key={name} elevation={0} className={`rounded-xl p-4 lg:block ${name === activeTab ? '' : 'hidden'}`}>
                 <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
                 {/* Fonctionnement du modèle (fiche écrite à sa création, tools/taste-model) */}
                 {list.find((m) => m.name === name)?.fiche?.description && (
@@ -330,6 +354,7 @@ export default function TasteModels() {
               </Paper>
             );
           })}
+          </div>
         </div>
       )}
     </div>
