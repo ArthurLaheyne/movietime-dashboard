@@ -334,24 +334,27 @@ export default function TasteModels() {
                 {result && !result.error && result.items.length === 0 && (
                   <p className="text-sm text-slate-500">Aucun film : les films de départ sont inconnus du modèle.</p>
                 )}
-                <ol className="grid grid-cols-3 gap-2">
+                {/* Téléphone : grille de 3 affiches ; écran large (2026-12-15) : un film par rangée, texte à droite */}
+                <ol className="grid grid-cols-3 gap-2 lg:grid-cols-1 lg:gap-3">
                   {result?.items.map((item, index) => (
-                    <li key={item.id} className="flex flex-col gap-1">
-                      <div className="relative">
+                    <li key={item.id} className="flex flex-col gap-1 lg:flex-row lg:items-start lg:gap-3">
+                      <div className="relative lg:w-16 lg:shrink-0">
                         <Poster movie={item} />
                         <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[11px] font-semibold tabular-nums text-white">
                           {index + 1}
                         </span>
                       </div>
-                      <span className="line-clamp-2 text-xs font-semibold text-slate-800">{item.title ?? `#${item.id}`}</span>
-                      <span className="text-[11px] text-slate-500">
-                        {year(item.releaseDate)} · {item.score.toFixed(2)}
-                      </span>
-                      {item.reasons.map((reason) => (
-                        <span key={`${reason.kind}:${reason.name}`} className="line-clamp-1 text-[11px] text-slate-600">
-                          {KIND_LABELS[reason.kind] ?? reason.kind} : {reason.name}
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <span className="line-clamp-2 text-xs font-semibold text-slate-800 lg:text-sm">{item.title ?? `#${item.id}`}</span>
+                        <span className="text-[11px] text-slate-500">
+                          {year(item.releaseDate)} · {item.score.toFixed(2)}
                         </span>
-                      ))}
+                        {item.reasons.map((reason) => (
+                          <span key={`${reason.kind}:${reason.name}`} className="line-clamp-1 text-[11px] text-slate-600 lg:line-clamp-2">
+                            {KIND_LABELS[reason.kind] ?? reason.kind} : {reason.name}
+                          </span>
+                        ))}
+                      </div>
                     </li>
                   ))}
                 </ol>
