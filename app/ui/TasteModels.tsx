@@ -25,7 +25,7 @@ type Fiche = {
 type Model = { name: string; type: 'gouts' | 'contenu' | 'voisins'; fiche: Fiche | null; inApp?: boolean };
 type Movie = { id: number; title: string | null; posterPath: string | null; releaseDate: string | null };
 type Item = Movie & { score: number; reasons: Array<{ kind: string; name: string }> };
-type Result = { model: string; type?: string; known?: number; skipped?: number; items: Item[]; error?: string; loadMs?: number; rankMs?: number };
+type Result = { model: string; type?: string; known?: number; skipped?: number; seed?: number; items: Item[]; error?: string; loadMs?: number; rankMs?: number };
 type Ranking = 'close' | 'toSee';
 
 const POSTER = 'https://image.tmdb.org/t/p/w154';
@@ -49,7 +49,20 @@ const KIND_LABELS: Record<string, string> = {
   langue: 'langue',
   decennie: 'époque',
   avec: 'aimé avec',
+  modele: 'modèle',
 };
+// Mélange (2026-12-15) : colonne calculée par l'API à partir des modèles cochés, chacun avec son poids ;
+// tirage au hasard pondéré par le rang et le poids, les films proposés par plusieurs modèles s'additionnent.
+// Poids de départ choisis le 2026-12-15 ; les autres modèles partent à 1
+const MIX = 'mélange';
+const DEFAULT_WEIGHTS: Record<string, number> = {
+  'aimes-ensemble-cosinus': 3,
+  'aimes-ensemble-prudent': 2,
+  'contenu-a': 2,
+  'gouts-niche': 1,
+  'taste-vectors-v2': 1,
+};
+const MAX_WEIGHT = 9;
 // Méthode de chaque sorte de modèle (2026-12-15) : seul l'ALS apprend, les deux autres comptent
 const TYPE_LABELS: Record<Model['type'], string> = {
   gouts: 'modèle appris (ALS)',
@@ -172,6 +185,8 @@ export default function TasteModels() {
   // (on en marque plusieurs à la suite sans attendre un chargement à chaque fois)
   const [seen, setSeen] = useState<Movie[]>([]);
   const [applied, setApplied] = useState<number[]>([]);
+  const [weights, setWeights] = useState<Record<string, number>>({});
+  const [seed, setSeed] = useState(1);
   const [results, setResults] = useState<{ key: string; data?: Result[]; movies?: Movie[]; error?: string } | null>(null);
 
   useEffect(() => {
@@ -186,14 +201,19 @@ export default function TasteModels() {
 
   const list = models?.env === apiEnv ? models.list ?? [] : [];
   const selected = (chosen ?? list.map((model) => model.name)).filter((name) => list.some((m) => m.name === name));
-  const key = `${apiEnv}|${movies.map((m) => m.id).join(',')}|${selected.join(',')}|${ranking}|${applied.join(',')}`;
+  const weightOf = (name: string) => weights[name] ?? DEFAULT_WEIGHTS[name] ?? 1;
+  const mix = selected.filter((name) => weightOf(name) > 0).map((name) => `${name}:${weightOf(name)}`).join(',');
+  const columns = mix ? [MIX, ...selected] : selected;
+  const key = `${apiEnv}|${movies.map((m) => m.id).join(',')}|${selected.join(',')}|${ranking}|${applied.join(',')}|${mix}|${seed}`;
 
   useEffect(() => {
     if (!movies.length || !selected.length) return;
     let cancelled = false;
     const path = `/admin/taste-models/try?movies=${movies.map((m) => m.id).join(',')}&models=${selected
       .map(encodeURIComponent)
-      .join(',')}&ranking=${ranking}${applied.length ? `&exclude=${applied.join(',')}` : ''}`;
+      .join(',')}&ranking=${ranking}${applied.length ? `&exclude=${applied.join(',')}` : ''}${
+      mix ? `&mix=${encodeURIComponent(mix)}&seed=${seed}` : ''
+    }`;
     getJson<{ results: Result[]; movies: Movie[] }>(path, apiEnv)
       .then((body) => !cancelled && setResults({ key, data: body.results, movies: body.movies }))
       .catch((err) => !cancelled && setResults({ key, error: err instanceof Error ? err.message : String(err) }));
@@ -225,7 +245,9 @@ export default function TasteModels() {
     });
   // Flèches (écran large) : une colonne et son espacement de plus ou de moins
   const scrollColumns = (direction: 1 | -1) => columnsRef.current?.scrollBy({ left: direction * (COLUMN_WIDTH + 16), behavior: 'smooth' });
-  const activeTab = tab && selected.includes(tab) ? tab : selected[0];
+  const activeTab = tab && columns.includes(tab) ? tab : columns[0];
+  const setWeight = (name: string, value: number) =>
+    setWeights((prev) => ({ ...prev, [name]: Math.max(0, Math.min(MAX_WEIGHT, value)) }));
   // Changer d'onglet ramène en haut des résultats si on était descendu dans la liste précédente
   const showTab = (name: string) => {
     setTab(name);
@@ -322,6 +344,48 @@ export default function TasteModels() {
               })}
             </div>
           </div>
+          {selected.length > 0 && (
+            <div>
+              <h2 className="mb-1 text-sm font-semibold text-slate-800">Mélange</h2>
+              <p className="mb-2 text-xs text-slate-500">
+                Les 30 premiers films de chaque modèle vont dans un pot ; un film pèse plus s’il est bien classé, si son
+                modèle a un poids fort, et s’il est proposé par plusieurs modèles. Tirage au hasard selon ce poids. Poids 0 :
+                le modèle n’entre pas dans le mélange.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {selected.map((name) => (
+                  <span key={name} className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm">
+                    <span className={weightOf(name) ? 'text-slate-800' : 'text-slate-400 line-through'}>{name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Baisser le poids de ${name}`}
+                      onClick={() => setWeight(name, weightOf(name) - 1)}
+                      className="h-7 w-7 rounded-md bg-slate-100 font-bold text-slate-800 hover:bg-slate-200"
+                    >
+                      −
+                    </button>
+                    <span className="w-4 text-center font-semibold tabular-nums">{weightOf(name)}</span>
+                    <button
+                      type="button"
+                      aria-label={`Monter le poids de ${name}`}
+                      onClick={() => setWeight(name, weightOf(name) + 1)}
+                      className="h-7 w-7 rounded-md bg-slate-100 font-bold text-slate-800 hover:bg-slate-200"
+                    >
+                      +
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSeed(Math.floor(Math.random() * 2 ** 31))}
+                  className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+                >
+                  Nouveau tirage
+                </button>
+                <span className="text-xs text-slate-500">tirage n°{seed}</span>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <span className="text-sm text-slate-700">Classement des modèles « goûts »</span>
             <ToggleButtonGroup
@@ -357,7 +421,7 @@ export default function TasteModels() {
         // écran large : un modèle par colonne, sans onglets
         <div ref={resultsRef} className="flex flex-col gap-3">
           <div className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-[#2a2827]/95 px-1 py-2 lg:hidden">
-            {selected.map((name) => (
+            {columns.map((name) => (
               <button
                 key={name}
                 type="button"
@@ -372,7 +436,7 @@ export default function TasteModels() {
           </div>
           <div className="hidden items-center justify-end gap-2 lg:flex">
             <span className="text-xs text-slate-300">
-              {selected.length} modèle{selected.length > 1 ? 's' : ''} · faire défiler
+              {columns.length} colonne{columns.length > 1 ? 's' : ''} · faire défiler
             </span>
             {([-1, 1] as const).map((direction) => (
               <button
@@ -387,7 +451,7 @@ export default function TasteModels() {
             ))}
           </div>
           <div ref={columnsRef} className="grid grid-cols-1 gap-4 lg:flex lg:snap-x lg:items-start lg:overflow-x-auto lg:pb-2">
-          {selected.map((name) => {
+          {columns.map((name) => {
             const result = current?.data?.find((r) => r.model === name);
             return (
               <Paper
@@ -401,6 +465,11 @@ export default function TasteModels() {
                 </h3>
                 {list.find((m) => m.name === name) && (
                   <p className="text-xs text-slate-500">{TYPE_LABELS[list.find((m) => m.name === name)!.type]}</p>
+                )}
+                {name === MIX && (
+                  <p className="text-xs text-slate-500">
+                    tirage pondéré · n°{result?.seed ?? seed} · source de chaque film dans ses détails
+                  </p>
                 )}
                 {/* Fonctionnement du modèle (fiche écrite à sa création, tools/taste-model) */}
                 {/* Fermé de base (2026-12-15) : sur téléphone, les films d'abord */}
