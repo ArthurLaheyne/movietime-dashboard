@@ -25,7 +25,7 @@ type Fiche = {
 type Model = { name: string; type: 'gouts' | 'contenu' | 'voisins'; fiche: Fiche | null; inApp?: boolean };
 type Movie = { id: number; title: string | null; posterPath: string | null; releaseDate: string | null };
 type Item = Movie & { score: number; reasons: Array<{ kind: string; name: string }> };
-type Result = { model: string; type?: string; known?: number; items: Item[]; error?: string; loadMs?: number; rankMs?: number };
+type Result = { model: string; type?: string; known?: number; skipped?: number; items: Item[]; error?: string; loadMs?: number; rankMs?: number };
 type Ranking = 'close' | 'toSee';
 
 const POSTER = 'https://image.tmdb.org/t/p/w154';
@@ -168,6 +168,10 @@ export default function TasteModels() {
   const resultsRef = useRef<HTMLDivElement>(null);
   const columnsRef = useRef<HTMLDivElement>(null); // écran large : colonnes qui défilent de côté
   const [opened, setOpened] = useState<Set<string>>(new Set()); // affiches dépliées : « modèle:id »
+  // « Déjà vu » (2026-12-15) : films marqués dans les résultats, appliqués seulement au bouton Relancer
+  // (on en marque plusieurs à la suite sans attendre un chargement à chaque fois)
+  const [seen, setSeen] = useState<Movie[]>([]);
+  const [applied, setApplied] = useState<number[]>([]);
   const [results, setResults] = useState<{ key: string; data?: Result[]; movies?: Movie[]; error?: string } | null>(null);
 
   useEffect(() => {
@@ -182,14 +186,14 @@ export default function TasteModels() {
 
   const list = models?.env === apiEnv ? models.list ?? [] : [];
   const selected = (chosen ?? list.map((model) => model.name)).filter((name) => list.some((m) => m.name === name));
-  const key = `${apiEnv}|${movies.map((m) => m.id).join(',')}|${selected.join(',')}|${ranking}`;
+  const key = `${apiEnv}|${movies.map((m) => m.id).join(',')}|${selected.join(',')}|${ranking}|${applied.join(',')}`;
 
   useEffect(() => {
     if (!movies.length || !selected.length) return;
     let cancelled = false;
     const path = `/admin/taste-models/try?movies=${movies.map((m) => m.id).join(',')}&models=${selected
       .map(encodeURIComponent)
-      .join(',')}&ranking=${ranking}`;
+      .join(',')}&ranking=${ranking}${applied.length ? `&exclude=${applied.join(',')}` : ''}`;
     getJson<{ results: Result[]; movies: Movie[] }>(path, apiEnv)
       .then((body) => !cancelled && setResults({ key, data: body.results, movies: body.movies }))
       .catch((err) => !cancelled && setResults({ key, error: err instanceof Error ? err.message : String(err) }));
@@ -208,6 +212,10 @@ export default function TasteModels() {
   // Affiche d'un film ajouté sans elle (raccourcis) : celle que renvoie l'essai
   const withPoster = (movie: Movie) =>
     movie.posterPath ? movie : { ...movie, posterPath: current?.movies?.find((m) => m.id === movie.id)?.posterPath ?? null };
+  const seenIds = new Set(seen.map((m) => m.id));
+  const pending = seen.length !== applied.length || applied.some((id) => !seenIds.has(id));
+  const toggleSeen = (movie: Movie) =>
+    setSeen((prev) => (prev.some((m) => m.id === movie.id) ? prev.filter((m) => m.id !== movie.id) : [...prev, movie]));
   const toggleOpened = (id: string) =>
     setOpened((prev) => {
       const next = new Set(prev);
@@ -263,6 +271,28 @@ export default function TasteModels() {
                 </button>
               ))}
             </div>
+            {seen.length > 0 && (
+              <div className="mt-4">
+                <h2 className="mb-2 text-sm font-semibold text-slate-800">
+                  Déjà vus · {seen.length}
+                  <span className="ml-2 text-xs font-normal text-slate-500">toucher pour retirer</span>
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {seen.map((movie) => (
+                    <button
+                      key={movie.id}
+                      type="button"
+                      aria-label={`Retirer ${movie.title} des déjà vus`}
+                      onClick={() => toggleSeen(movie)}
+                      className={`relative w-12 ${applied.includes(movie.id) ? '' : 'ring-2 ring-amber-400'} rounded`}
+                    >
+                      <Poster movie={movie} />
+                      <span className="absolute inset-x-0 bottom-0 rounded-b bg-black/70 text-[9px] font-bold text-white">VU</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <h2 className="mb-2 text-sm font-semibold text-slate-800">Modèles</h2>
@@ -311,6 +341,15 @@ export default function TasteModels() {
         </div>
       </Paper>
 
+      {pending && (
+        <button
+          type="button"
+          onClick={() => setApplied(seen.map((m) => m.id))}
+          className="fixed bottom-4 right-4 z-20 rounded-full bg-amber-300 px-5 py-3 text-sm font-bold text-slate-900 shadow-lg"
+        >
+          Relancer · {seen.length} déjà vu{seen.length > 1 ? 's' : ''}
+        </button>
+      )}
       {!movies.length && <p className="text-sm text-slate-300">Ajoutez un ou plusieurs films pour voir ce que propose chaque modèle.</p>}
       {movies.length > 0 && current?.error && <p className="text-sm text-red-300">Essai impossible : {current.error}</p>}
       {movies.length > 0 && selected.length > 0 && (
@@ -374,6 +413,10 @@ export default function TasteModels() {
                 {result && !result.error && (
                   <p className="mb-3 text-xs text-slate-500">
                     {result.known} / {movies.length} film{movies.length > 1 ? 's' : ''} connu{result.known && result.known > 1 ? 's' : ''} · {result.rankMs} ms
+                    {applied.length > 0 && ` · ${result.skipped ?? 0} déjà vu${(result.skipped ?? 0) > 1 ? 's' : ''} sauté${(result.skipped ?? 0) > 1 ? 's' : ''}`}
+                    {result.items.length < 9 && result.items.length > 0 && (
+                      <span className="font-semibold text-red-700"> · seulement {result.items.length} films</span>
+                    )}
                   </p>
                 )}
                 {!current && <Skeleton variant="rounded" height={400} />}
@@ -393,9 +436,14 @@ export default function TasteModels() {
                           aria-expanded={open}
                           aria-label={item.title ?? `#${item.id}`}
                           onClick={() => toggleOpened(`${name}:${item.id}`)}
-                          className="relative block w-full text-left lg:w-32"
+                          className={`relative block w-full text-left lg:w-32 ${seenIds.has(item.id) ? 'opacity-40' : ''}`}
                         >
                           <Poster movie={item} />
+                          {seenIds.has(item.id) && (
+                            <span className="absolute inset-x-0 bottom-0 rounded-b bg-black/80 py-0.5 text-center text-[11px] font-bold text-white">
+                              VU
+                            </span>
+                          )}
                           <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[11px] font-semibold tabular-nums text-white">
                             {index + 1}
                           </span>
@@ -411,6 +459,15 @@ export default function TasteModels() {
                                 {KIND_LABELS[reason.kind] ?? reason.kind} : {reason.name}
                               </span>
                             ))}
+                            <button
+                              type="button"
+                              onClick={() => toggleSeen(item)}
+                              className={`mt-1 rounded-md border px-2 py-1.5 text-xs font-semibold ${
+                                seenIds.has(item.id) ? 'border-slate-300 bg-white text-slate-700' : 'border-slate-900 bg-slate-900 text-white'
+                              }`}
+                            >
+                              {seenIds.has(item.id) ? 'Pas vu' : 'Déjà vu'}
+                            </button>
                           </div>
                         )}
                       </li>
