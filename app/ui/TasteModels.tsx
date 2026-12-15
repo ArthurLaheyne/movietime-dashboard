@@ -7,7 +7,7 @@
 // API : GET /admin/taste-models, GET /admin/taste-models/try, GET /admin/movies/search
 // (movietime-api, src/handlers/tasteModels.js).
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
@@ -37,7 +37,8 @@ const QUICK_PICKS: Movie[] = [
   { id: 637, title: 'La vie est belle', posterPath: null, releaseDate: '1997' },
   { id: 585, title: 'Monstres & Cie', posterPath: null, releaseDate: '2001' },
 ];
-const MAX_MODELS = 6;
+// Écran large (2026-12-15) : plus de limite de modèles ; colonnes de largeur fixe qui défilent de côté
+const COLUMN_WIDTH = 256;
 const KIND_LABELS: Record<string, string> = {
   real: 'réal.',
   scen: 'scén.',
@@ -165,6 +166,7 @@ export default function TasteModels() {
   const [ranking, setRanking] = useState<Ranking>('close');
   const [tab, setTab] = useState<string | null>(null); // téléphone : modèle affiché
   const resultsRef = useRef<HTMLDivElement>(null);
+  const columnsRef = useRef<HTMLDivElement>(null); // écran large : colonnes qui défilent de côté
   const [opened, setOpened] = useState<Set<string>>(new Set()); // affiches dépliées : « modèle:id »
   const [results, setResults] = useState<{ key: string; data?: Result[]; movies?: Movie[]; error?: string } | null>(null);
 
@@ -179,7 +181,7 @@ export default function TasteModels() {
   }, [apiEnv]);
 
   const list = models?.env === apiEnv ? models.list ?? [] : [];
-  const selected = (chosen ?? list.map((model) => model.name)).filter((name) => list.some((m) => m.name === name)).slice(0, MAX_MODELS);
+  const selected = (chosen ?? list.map((model) => model.name)).filter((name) => list.some((m) => m.name === name));
   const key = `${apiEnv}|${movies.map((m) => m.id).join(',')}|${selected.join(',')}|${ranking}`;
 
   useEffect(() => {
@@ -200,7 +202,7 @@ export default function TasteModels() {
 
   const toggleModel = (name: string) => {
     const next = selected.includes(name) ? selected.filter((n) => n !== name) : [...selected, name];
-    setChosen(next.slice(0, MAX_MODELS));
+    setChosen(next);
   };
   const current = results?.key === key ? results : null;
   // Affiche d'un film ajouté sans elle (raccourcis) : celle que renvoie l'essai
@@ -213,6 +215,8 @@ export default function TasteModels() {
       else next.add(id);
       return next;
     });
+  // Flèches (écran large) : une colonne et son espacement de plus ou de moins
+  const scrollColumns = (direction: 1 | -1) => columnsRef.current?.scrollBy({ left: direction * (COLUMN_WIDTH + 16), behavior: 'smooth' });
   const activeTab = tab && selected.includes(tab) ? tab : selected[0];
   // Changer d'onglet ramène en haut des résultats si on était descendu dans la liste précédente
   const showTab = (name: string) => {
@@ -261,7 +265,7 @@ export default function TasteModels() {
             </div>
           </div>
           <div>
-            <h2 className="mb-2 text-sm font-semibold text-slate-800">Modèles (6 au plus)</h2>
+            <h2 className="mb-2 text-sm font-semibold text-slate-800">Modèles</h2>
             {models?.error && <p className="text-sm text-red-700">Liste des modèles illisible : {models.error}</p>}
             {!models && <Skeleton variant="rounded" height={40} />}
             <div className="flex flex-wrap gap-2">
@@ -327,14 +331,31 @@ export default function TasteModels() {
               </button>
             ))}
           </div>
-          <div
-            className="grid grid-cols-1 gap-4 lg:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]"
-            style={{ '--columns': selected.length } as CSSProperties}
-          >
+          <div className="hidden items-center justify-end gap-2 lg:flex">
+            <span className="text-xs text-slate-300">
+              {selected.length} modèle{selected.length > 1 ? 's' : ''} · faire défiler
+            </span>
+            {([-1, 1] as const).map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                aria-label={direction < 0 ? 'Colonnes précédentes' : 'Colonnes suivantes'}
+                onClick={() => scrollColumns(direction)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg font-bold text-slate-900 hover:bg-slate-200"
+              >
+                {direction < 0 ? '‹' : '›'}
+              </button>
+            ))}
+          </div>
+          <div ref={columnsRef} className="grid grid-cols-1 gap-4 lg:flex lg:snap-x lg:items-start lg:overflow-x-auto lg:pb-2">
           {selected.map((name) => {
             const result = current?.data?.find((r) => r.model === name);
             return (
-              <Paper key={name} elevation={0} className={`rounded-xl p-4 lg:block ${name === activeTab ? '' : 'hidden'}`}>
+              <Paper
+                key={name}
+                elevation={0}
+                className={`rounded-xl p-4 lg:block lg:w-64 lg:shrink-0 lg:snap-start ${name === activeTab ? '' : 'hidden'}`}
+              >
                 <h3 className="text-sm font-semibold text-slate-900">
                   {name}
                   {list.find((m) => m.name === name)?.inApp && <InAppBadge />}
