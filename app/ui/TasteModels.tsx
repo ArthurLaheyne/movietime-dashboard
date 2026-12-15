@@ -317,8 +317,12 @@ export default function TasteModels() {
               <Paper key={name} elevation={0} className={`rounded-xl p-4 lg:block ${name === activeTab ? '' : 'hidden'}`}>
                 <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
                 {/* Fonctionnement du modèle (fiche écrite à sa création, tools/taste-model) */}
+                {/* Fermé de base (2026-12-15) : sur téléphone, les films d'abord */}
                 {list.find((m) => m.name === name)?.fiche?.description && (
-                  <p className="mb-1 text-xs leading-snug text-slate-600">{list.find((m) => m.name === name)?.fiche?.description}</p>
+                  <details className="mb-1 text-xs leading-snug text-slate-600">
+                    <summary className="cursor-pointer py-1 font-medium text-slate-500">Fonctionnement</summary>
+                    <p className="mt-1">{list.find((m) => m.name === name)?.fiche?.description}</p>
+                  </details>
                 )}
                 {result && !result.error && (
                   <p className="mb-3 text-xs text-slate-500">
