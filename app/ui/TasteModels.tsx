@@ -22,7 +22,7 @@ type Fiche = {
   etiquettes?: number;
   banc?: { personnes: number; resultats: Record<string, { dejaVu: number; decouverte: number; vuApres: number }> };
 };
-type Model = { name: string; type: 'gouts' | 'contenu' | 'voisins'; fiche: Fiche | null };
+type Model = { name: string; type: 'gouts' | 'contenu' | 'voisins'; fiche: Fiche | null; inApp?: boolean };
 type Movie = { id: number; title: string | null; posterPath: string | null; releaseDate: string | null };
 type Item = Movie & { score: number; reasons: Array<{ kind: string; name: string }> };
 type Result = { model: string; type?: string; known?: number; items: Item[]; error?: string; loadMs?: number; rankMs?: number };
@@ -72,7 +72,7 @@ function Poster({ movie, size = 'w-full' }: { movie: Movie; size?: string }) {
 
 function ModelSummary({ model }: { model: Model }) {
   const fiche = model.fiche;
-  if (model.name === 'prod') return <span>modèle de l’app</span>;
+  if (model.inApp) return <span>goûts</span>;
   if (model.type !== 'gouts') return <span>{TYPE_LABELS[model.type] ?? model.type}</span>;
   const banc = fiche?.banc?.resultats?.modele;
   return (
@@ -80,6 +80,11 @@ function ModelSummary({ model }: { model: Model }) {
       goûts{banc ? ` · banc : ${percent(banc.dejaVu)} déjà vus, ${percent(banc.decouverte)} découvertes` : ''}
     </span>
   );
+}
+
+// Pastille du modèle qu'utilise l'app (nommé d'après son fichier, 2026-12-15)
+function InAppBadge() {
+  return <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5 align-middle text-[10px] font-bold text-slate-900">dans l’app</span>;
 }
 
 // Recherche de films (TMDB), un film choisi s'ajoute aux films de départ
@@ -259,7 +264,10 @@ export default function TasteModels() {
                       on ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="block font-semibold">{model.name}</span>
+                    <span className="block font-semibold">
+                      {model.name}
+                      {model.inApp && <InAppBadge />}
+                    </span>
                     <span className={`block text-xs ${on ? 'text-slate-300' : 'text-slate-500'}`}>
                       <ModelSummary model={model} />
                     </span>
@@ -315,7 +323,10 @@ export default function TasteModels() {
             const result = current?.data?.find((r) => r.model === name);
             return (
               <Paper key={name} elevation={0} className={`rounded-xl p-4 lg:block ${name === activeTab ? '' : 'hidden'}`}>
-                <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {name}
+                  {list.find((m) => m.name === name)?.inApp && <InAppBadge />}
+                </h3>
                 {/* Fonctionnement du modèle (fiche écrite à sa création, tools/taste-model) */}
                 {/* Fermé de base (2026-12-15) : sur téléphone, les films d'abord */}
                 {list.find((m) => m.name === name)?.fiche?.description && (
