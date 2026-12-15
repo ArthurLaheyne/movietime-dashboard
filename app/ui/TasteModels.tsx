@@ -78,7 +78,7 @@ function Poster({ movie, size = 'w-full' }: { movie: Movie; size?: string }) {
 
 function ModelSummary({ model }: { model: Model }) {
   const method = TYPE_LABELS[model.type] ?? model.type;
-  const banc = model.type === 'gouts' ? model.fiche?.banc?.resultats?.modele : undefined;
+  const banc = model.fiche?.banc?.resultats?.modele; // modèles « goûts » et « aimés ensemble »
   return (
     <span>
       {method}
