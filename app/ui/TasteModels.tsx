@@ -49,7 +49,12 @@ const KIND_LABELS: Record<string, string> = {
   decennie: 'époque',
   avec: 'aimé avec',
 };
-const TYPE_LABELS: Record<Model['type'], string> = { gouts: 'goûts', contenu: 'contenu', voisins: 'aimés ensemble' };
+// Méthode de chaque sorte de modèle (2026-12-15) : seul l'ALS apprend, les deux autres comptent
+const TYPE_LABELS: Record<Model['type'], string> = {
+  gouts: 'modèle appris (ALS)',
+  contenu: 'étiquettes (contenu)',
+  voisins: 'comptage (aimés ensemble)',
+};
 
 async function getJson<T>(path: string, env: ApiEnv): Promise<T> {
   const res = await fetch(getApiUrl(path, env), { cache: 'no-store' });
@@ -71,13 +76,12 @@ function Poster({ movie, size = 'w-full' }: { movie: Movie; size?: string }) {
 }
 
 function ModelSummary({ model }: { model: Model }) {
-  const fiche = model.fiche;
-  if (model.inApp) return <span>goûts</span>;
-  if (model.type !== 'gouts') return <span>{TYPE_LABELS[model.type] ?? model.type}</span>;
-  const banc = fiche?.banc?.resultats?.modele;
+  const method = TYPE_LABELS[model.type] ?? model.type;
+  const banc = model.type === 'gouts' ? model.fiche?.banc?.resultats?.modele : undefined;
   return (
     <span>
-      goûts{banc ? ` · banc : ${percent(banc.dejaVu)} déjà vus, ${percent(banc.decouverte)} découvertes` : ''}
+      {method}
+      {banc ? ` · banc : ${percent(banc.dejaVu)} déjà vus, ${percent(banc.decouverte)} découvertes` : ''}
     </span>
   );
 }
@@ -161,6 +165,7 @@ export default function TasteModels() {
   const [ranking, setRanking] = useState<Ranking>('close');
   const [tab, setTab] = useState<string | null>(null); // téléphone : modèle affiché
   const resultsRef = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState<Set<string>>(new Set()); // affiches dépliées : « modèle:id »
   const [results, setResults] = useState<{ key: string; data?: Result[]; movies?: Movie[]; error?: string } | null>(null);
 
   useEffect(() => {
@@ -201,6 +206,13 @@ export default function TasteModels() {
   // Affiche d'un film ajouté sans elle (raccourcis) : celle que renvoie l'essai
   const withPoster = (movie: Movie) =>
     movie.posterPath ? movie : { ...movie, posterPath: current?.movies?.find((m) => m.id === movie.id)?.posterPath ?? null };
+  const toggleOpened = (id: string) =>
+    setOpened((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const activeTab = tab && selected.includes(tab) ? tab : selected[0];
   // Changer d'onglet ramène en haut des résultats si on était descendu dans la liste précédente
   const showTab = (name: string) => {
@@ -327,6 +339,9 @@ export default function TasteModels() {
                   {name}
                   {list.find((m) => m.name === name)?.inApp && <InAppBadge />}
                 </h3>
+                {list.find((m) => m.name === name) && (
+                  <p className="text-xs text-slate-500">{TYPE_LABELS[list.find((m) => m.name === name)!.type]}</p>
+                )}
                 {/* Fonctionnement du modèle (fiche écrite à sa création, tools/taste-model) */}
                 {/* Fermé de base (2026-12-15) : sur téléphone, les films d'abord */}
                 {list.find((m) => m.name === name)?.fiche?.description && (
@@ -345,29 +360,41 @@ export default function TasteModels() {
                 {result && !result.error && result.items.length === 0 && (
                   <p className="text-sm text-slate-500">Aucun film : les films de départ sont inconnus du modèle.</p>
                 )}
-                {/* Téléphone : grille de 3 affiches ; écran large (2026-12-15) : un film par rangée, texte à droite */}
+                {/* Affiches seules (2026-12-15) ; toucher une affiche montre ses détails dessous (titre compris).
+                    Téléphone : grille de 3 ; écran large : un film par rangée */}
                 <ol className="grid grid-cols-3 gap-2 lg:grid-cols-1 lg:gap-3">
-                  {result?.items.map((item, index) => (
-                    <li key={item.id} className="flex flex-col gap-1 lg:flex-row lg:items-start lg:gap-3">
-                      <div className="relative lg:w-16 lg:shrink-0">
-                        <Poster movie={item} />
-                        <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[11px] font-semibold tabular-nums text-white">
-                          {index + 1}
-                        </span>
-                      </div>
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <span className="line-clamp-2 text-xs font-semibold text-slate-800 lg:text-sm">{item.title ?? `#${item.id}`}</span>
-                        <span className="text-[11px] text-slate-500">
-                          {year(item.releaseDate)} · {item.score.toFixed(2)}
-                        </span>
-                        {item.reasons.map((reason) => (
-                          <span key={`${reason.kind}:${reason.name}`} className="line-clamp-1 text-[11px] text-slate-600 lg:line-clamp-2">
-                            {KIND_LABELS[reason.kind] ?? reason.kind} : {reason.name}
+                  {result?.items.map((item, index) => {
+                    const open = opened.has(`${name}:${item.id}`);
+                    return (
+                      <li key={item.id} className="flex flex-col gap-1">
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-label={item.title ?? `#${item.id}`}
+                          onClick={() => toggleOpened(`${name}:${item.id}`)}
+                          className="relative block w-full text-left lg:w-32"
+                        >
+                          <Poster movie={item} />
+                          <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[11px] font-semibold tabular-nums text-white">
+                            {index + 1}
                           </span>
-                        ))}
-                      </div>
-                    </li>
-                  ))}
+                        </button>
+                        {open && (
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="text-xs font-semibold text-slate-800 lg:text-sm">{item.title ?? `#${item.id}`}</span>
+                            <span className="text-[11px] text-slate-500">
+                              {year(item.releaseDate)} · {item.score.toFixed(2)}
+                            </span>
+                            {item.reasons.map((reason) => (
+                              <span key={`${reason.kind}:${reason.name}`} className="text-[11px] text-slate-600">
+                                {KIND_LABELS[reason.kind] ?? reason.kind} : {reason.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ol>
               </Paper>
             );
